@@ -12,7 +12,7 @@ import { cloneProvisionBundle, runGuestScript } from "./guest-setup.mjs";
 
 const execute = promisify(execFile);
 const SOURCE_URL = "https://github.com/lostadi/OSTADIX.git";
-export const PINNED_OSTADIX_COMMIT = "526fe28b40636be79497852c37ab5fc8bd0f2a99";
+export const PINNED_OSTADIX_COMMIT = "b2a73e7de805449a31b6f8f59c6cba93c136a7e2";
 export const PREPARED_GUEST_SCHEMA = "ovm.prepared-guest/v1";
 const IMAGE_BYTES = 24 * 1024 ** 3;
 const GUEST_FILES = ["provision.sh", "smoke.py", "ovm-guest-start", "ovm-env.sh", "ovm-guest.service", "ovm-peer", "ovm-peer-service", "upgrade.sh"];
