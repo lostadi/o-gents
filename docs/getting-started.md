@@ -355,7 +355,7 @@ separately installed Ostadix tools.
 
 Fresh guest preparation uses Ostadix source from
 [`lostadi/OSTADIX`](https://github.com/lostadi/OSTADIX). The fallback download is
-pinned to commit `43da5a51420d95c29f7d2c07162a4e765ba11110` in
+pinned to commit `526fe28b40636be79497852c37ab5fc8bd0f2a99` in
 [`src/guest-manager.mjs`](../src/guest-manager.mjs). Setup first checks
 `O_LANG_ROOT`, or `~/OSTADIX` when that variable is unset, for a local checkout.
 Without one, it fetches the pinned revision from GitHub.
