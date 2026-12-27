@@ -5,6 +5,7 @@ import { NativeCapabilityBroker } from "./native-capabilities.mjs";
 import { VMLease } from "./lease.mjs";
 import { DEFAULT_MODEL, OllamaAgentClient } from "./ollama-agent.mjs";
 import { PocketSwarm } from "./pocket-swarm.mjs";
+import { HostSearchBroker } from "./host-search.mjs";
 import { pocketId } from "./swarm-protocol.mjs";
 import { createVMFleet } from "./vm-backend.mjs";
 import { DistributedVMFleet } from "./distributed-fleet.mjs";
@@ -207,7 +208,7 @@ export async function runSwarmCli(argv, { output = process.stdout, progress = pr
   const vmFleet = new DistributedVMFleet({ local: localFleet, projectRoot, stateDirectory, swarmId, mode: distributionMode, target,
     onPlacement: placement => { if (!json) progress.write(`Execution: ${placement.kind === "remote" ? placement.peer.name : "this machine"}${placement.reason ? ` — ${placement.reason}` : ""}\n`); },
   });
-  const native = await nativeBroker.describe();
+  const native = await new HostSearchBroker(nativeBroker).describe();
   const plan = {
     protocol: "ovm.agent-pocket/v1",
     swarmId,

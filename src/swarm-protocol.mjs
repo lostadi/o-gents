@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { normalizeOstadixAction } from "./ostadix-control.mjs";
+import { normalizeOstadixAction, normalizeOstadixChecks } from "./ostadix-control.mjs";
 
 export const SWARM_PROTOCOL = "ovm.agent-pocket/v1";
 export const MAX_AGENT_ACTIONS = 8;
@@ -46,7 +46,8 @@ function validateAction(action, peers, nativeOperations, { interactive = false }
     case "read_execution":
       return Object.freeze({ type: "read_execution", evidenceId: boundedString(action.evidenceId, "execution evidence ID", 256) });
     case "review_artifact":
-      return Object.freeze({ type: "review_artifact", artifactId: boundedString(action.artifactId, "code artifact ID", 256) });
+      return Object.freeze({ type: "review_artifact", artifactId: boundedString(action.artifactId, "code artifact ID", 256),
+        ...(action.additionalChecks === undefined ? {} : { additionalChecks: normalizeOstadixChecks(action.additionalChecks) }) });
     case "vm":
       return Object.freeze({
         type: "vm",

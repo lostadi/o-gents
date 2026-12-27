@@ -229,3 +229,36 @@ test('only one guest action runs per phase and same-turn source success cannot f
   assert.match(observation.errors.join('\n'), /finish deferred/);
   assert.equal((await f.state()).agents[0].pendingActions.length, 0, 'Dropped execution work must not become an automatic retry');
 });
+
+for (const [label, expected, status] of [['pass', stdout, 'peer-verified'], ['fail', '[number] 3\n', 'checks-failed']]) {
+  test(`reviewer-added predicates ${label} without weakening the original contract`, async t => {
+    const f = await fixture(t, `extra-${label}`);
+    const originalChecks = [{ kind: 'stdout_contains', expected: '[number]' }];
+    const additionalChecks = [{ kind: 'stdout_equals', expected }];
+    const result = await new PocketSwarm({ ...f.base, maximumRounds: 2,
+      modelClient: model((agent, context) => context.round === 1
+        ? agent.id === 'builder' ? [runAction({ checks: originalChecks })] : []
+        : agent.id === 'checker' ? [{ type: 'review_artifact', artifactId: context.availableArtifacts[0].id, additionalChecks }] : []) }).run();
+    assert.equal(f.batches.length, 2);
+    assert.equal(f.batches[1][0].ostadix.source, source);
+    assert.deepEqual(f.batches[1][0].ostadix.checks, [...originalChecks, ...additionalChecks]);
+    assert.deepEqual(result.programArtifacts[0].code.contract.checks, originalChecks);
+    assert.deepEqual(result.artifactReviews[0].additionalChecks, additionalChecks);
+    assert.equal(result.artifactReviews[0].status, status);
+    assert.equal(result.programArtifacts[0].peerVerification.status, status);
+    assert.deepEqual((await f.state()).artifactReviews[0].additionalChecks, additionalChecks);
+  });
+}
+
+test('invalid or over-budget reviewer predicates cannot dispatch a weaker review', async t => {
+  for (const additionalChecks of [[{ kind: 'stdout_contains', expected: '' }], Array.from({ length: 8 }, () => ({ kind: 'stdout_equals', expected: stdout }))]) {
+    const f = await fixture(t, 'extra-rejected');
+    const result = await new PocketSwarm({ ...f.base, maximumRounds: 2,
+      modelClient: model((agent, context) => context.round === 1
+        ? agent.id === 'builder' ? [runAction()] : []
+        : agent.id === 'checker' ? [{ type: 'review_artifact', artifactId: context.availableArtifacts[0].id, additionalChecks }] : []) }).run();
+    assert.equal(f.batches.length, 1);
+    assert.equal(result.artifactReviews.length, 0);
+    assert.equal(result.programArtifacts[0].peerVerification.status, 'awaiting-peer-review');
+  }
+});

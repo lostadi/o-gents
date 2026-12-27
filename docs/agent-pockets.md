@@ -185,6 +185,37 @@ repaired. Raw decisions are retained up to 16 KiB with an explicit truncation
 flag, including accepted turns, so later reviews can distinguish model input
 from controller normalization.
 
+## Host web search
+
+Every VM-enabled gent (chat, task, resumed family, swarm and spawned child) can
+use the controller's SearXNG through the shared host-tool dispatcher:
+
+```json
+{"actions":[{"type":"native","operation":"web_search","args":[{"query":"SearXNG documentation","limit":5}]}]}
+```
+
+The initiating controller reads `SEARXNG_URL`, defaulting to
+`http://127.0.0.1:8081`. For example:
+
+```sh
+SEARXNG_URL=http://127.0.0.1:8081 gent task "Find the official SearXNG documentation"
+```
+
+The HTTP request runs on the controller host even when the agent's VM runs on
+another machine. It requires neither guest access to host loopback nor a VM
+boot. Plain `gent chat --text` has no tools and remains plain model chat.
+Query size is limited to 1024 UTF-8 bytes, result count to 1–10 (default 5),
+response bytes to 2 MiB, and the request including its body to 15 seconds.
+The existing limit of two native calls per agent per round also applies.
+
+Results retain source URLs, bounded titles and snippets, engine names, omitted
+result counts and SearXNG's `unresponsive_engines`. HTTP, timeout and JSON errors
+are recorded as failed native observations, not successful empty searches.
+Search snippets are untrusted external data; they do not prove the contents of
+the linked pages. The model observes the native result on a later round and can
+cite its evidence ID under the existing claim rules. Prompt excerpts can be
+truncated; the full bounded result remains in the saved transcript.
+
 ## Native capability provider
 
 `capabilities/claude-native.json` maps semantic o-gents names to recovered native

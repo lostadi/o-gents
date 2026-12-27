@@ -137,7 +137,9 @@ write .O source + output checks
 A successful structured Ostadix run publishes the exact source and original
 check contract automatically. A reviewer uses its artifact ID; it cannot swap
 in different source or weaken the checks through the review action. Self-review
-is rejected. A later failed review blocks completion again.
+is rejected. A later failed review blocks completion again. Reviewers may append stricter
+output predicates through `additionalChecks`; they cannot remove the originals.
+This strengthens the same-output check, not input coverage or general correctness.
 
 | Status | Meaning |
 | --- | --- |

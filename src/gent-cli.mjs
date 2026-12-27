@@ -23,6 +23,9 @@ export function savedGentHelp(command) {
 }
 
 export async function runGent(argv, { root, run = runChild, output = process.stdout, environment = process.env } = {}) {
+  if (argv[0] === 'browser') {
+    return run(process.execPath, [path.join(root, 'bin/ovm-browser'), ...argv.slice(1)], { env: environment });
+  }
   const end = argv.indexOf("--");
   const options = end < 0 ? argv : argv.slice(0, end);
   const help = savedGentHelp(argv[0]);

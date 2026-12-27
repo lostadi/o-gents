@@ -142,6 +142,37 @@ reviewer cannot replace either through this action. Self-review, unknown
 publications, altered source bytes, and mismatched contracts are rejected.
 Successful review produces a separate `:peer-review` evidence ID.
 
+A reviewer can strengthen the original predicates with `additionalChecks`:
+
+```json
+{ "type": "review_artifact", "artifactId": "ostadix:ACTUAL_CONTRACT_DIGEST",
+  "additionalChecks": [{ "kind": "stdout_equals", "expected": "[number] 2\n" }] }
+```
+
+The controller appends these predicates to the immutable original checks. All
+must pass; the combined limit is eight. Invalid or over-budget additions reject
+the review rather than silently dropping predicates. The receipt records the
+additions separately, and a failed added check blocks completion. The source
+and original artifact remain unchanged. This is a stronger check on the same
+execution output, not input fuzzing, property-based coverage, or proof of
+correctness. As with existing review status, the latest review determines
+completion eligibility: these extra predicates belong to that review, not a
+durable accumulated obligation. A later passing review without them can
+supersede a failed challenge.
+
+### Trust boundary
+
+The controller, fleet transport, guest execution tools and retained state are
+trusted. Content hashes bind source and check contracts, but are not signatures
+or remote attestation. A distinct gent is not necessarily an independent
+administrator or uncompromised VM. A controller or guest with root authority
+can fabricate its own observations. Giving that same guest an ephemeral signing
+key would authenticate possession of the key, not establish truthful execution
+or non-repudiation against its controller. OWRECEIPT integration needs an explicit
+key custody, identity, replay and verifier trust model before expanding these
+claims. No cryptographic authentication is implied by `peer-verified`.
+
+
 A producer's `finish` is deferred while the latest publication for the current
 mission under each of its program names still needs review. Keep the name when
 correcting a program so the new revision becomes the review target. The latest

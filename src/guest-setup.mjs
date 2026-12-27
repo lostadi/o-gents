@@ -7,22 +7,41 @@ import { promisify } from "node:util";
 
 const execute = promisify(execFile);
 
+export function guestRunnerArguments({ projectRoot, bundlePath, sharePath, exportShare,
+  proxyUnixSocket, memoryMB, cpuCount }) {
+  for (const [name, value, minimum, maximum] of [
+    ["memoryMB", memoryMB, 512, 8192], ["cpuCount", cpuCount, 1, 8],
+  ]) {
+    if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum)) {
+      throw new Error(`${name} must be an integer from ${minimum} to ${maximum}`);
+    }
+  }
+  return [
+    "--bundle", bundlePath, "--smol", path.join(projectRoot, "host/smol-bin.arm64.img"),
+    "--share", sharePath,
+    "--network", proxyUnixSocket ? "isolated" : "nat", "--provision",
+    ...(exportShare ? ["--export-share", exportShare] : []),
+    ...(proxyUnixSocket ? ["--proxy-socket", proxyUnixSocket] : []),
+    ...(memoryMB !== undefined ? ["--memory-mb", String(memoryMB)] : []),
+    ...(cpuCount !== undefined ? ["--cpu-count", String(cpuCount)] : []),
+  ];
+}
+
 // The guest runs the supplied script as data, with a result marker owned by
 // this controller. A stopped VM alone is not proof that installation passed.
 export async function runGuestScript({ projectRoot, bundlePath, sharePath, script,
-  logPath, exportShare, timeoutMs = 60 * 60 * 1000, onOutput = () => {} }) {
+  logPath, exportShare, proxyUnixSocket, memoryMB, cpuCount,
+  timeoutMs = 60 * 60 * 1000, onOutput = () => {} }) {
+  const arguments_ = guestRunnerArguments({ projectRoot, bundlePath, sharePath,
+    exportShare, proxyUnixSocket, memoryMB, cpuCount });
   await mkdir(path.dirname(logPath), { recursive: true, mode: 0o700 });
   const token = `OVM_SETUP_${randomUUID().replaceAll("-", "")}`;
   const scriptName = `.ovm-command-${token}.sh`;
   await writeFile(path.join(sharePath, scriptName), script, { mode: 0o600, flag: "wx" });
   const log = createWriteStream(logPath, { flags: "a", mode: 0o600 });
   return new Promise((resolve, reject) => {
-    const child = spawn(path.join(projectRoot, "host/OVMShell"), [
-      "--bundle", bundlePath, "--smol", path.join(projectRoot, "host/smol-bin.arm64.img"),
-      "--share", sharePath,
-      "--network", "nat", "--provision",
-      ...(exportShare ? ["--export-share", exportShare] : []),
-    ], { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(path.join(projectRoot, "host/OVMShell"), arguments_,
+      { stdio: ["pipe", "pipe", "pipe"] });
     let buffer = "", started = false, guestExit = null, failure = null;
     const kill = (reason) => { failure ??= new Error(reason); child.kill("SIGKILL"); };
     const timer = setTimeout(() => kill(`Guest setup exceeded ${timeoutMs / 1000} seconds; log: ${logPath}`), timeoutMs);

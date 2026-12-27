@@ -15,19 +15,24 @@ function boundedText(value, name, maximum, { empty = false } = {}) {
   return value;
 }
 
+export function normalizeOstadixChecks(values = []) {
+  if (!Array.isArray(values ?? []) || (values?.length ?? 0) > 8) throw new Error('Ostadix checks must contain at most eight output predicates');
+  const checks = (values ?? []).map(check => {
+    if (!check || !['stdout_equals', 'stdout_contains'].includes(check.kind)) throw new Error('Ostadix checks support stdout_equals or stdout_contains');
+    const expected = boundedText(check.expected, 'Ostadix expected output', 4096, { empty: true });
+    if (check.kind === 'stdout_contains' && !expected.length) throw new Error('Ostadix stdout_contains requires a nonempty expected substring');
+    return Object.freeze({ kind: check.kind, expected });
+  });
+  return Object.freeze(checks);
+}
+
 export function normalizeOstadixAction(action) {
   if (!action || typeof action !== 'object' || Array.isArray(action) || action.type !== 'ostadix') throw new Error('Expected an ostadix action');
   const source = boundedText(action.source, 'Ostadix source', MAX_OSTADIX_SOURCE_BYTES);
   const name = boundedText(action.name ?? 'program', 'Ostadix program name', 128);
   const mode = action.mode ?? 'check';
   if (!['check', 'run'].includes(mode)) throw new Error('Ostadix mode must be check or run');
-  if (!Array.isArray(action.checks ?? []) || (action.checks?.length ?? 0) > 8) throw new Error('Ostadix checks must contain at most eight output predicates');
-  const checks = (action.checks ?? []).map(check => {
-    if (!check || !['stdout_equals', 'stdout_contains'].includes(check.kind)) throw new Error('Ostadix checks support stdout_equals or stdout_contains');
-    const expected = boundedText(check.expected, 'Ostadix expected output', 4096, { empty: true });
-    if (check.kind === 'stdout_contains' && !expected.length) throw new Error('Ostadix stdout_contains requires a nonempty expected substring');
-    return Object.freeze({ kind: check.kind, expected });
-  });
+  const checks = normalizeOstadixChecks(action.checks);
   if (mode === 'run' && !checks.length) throw new Error('Ostadix run requires at least one explicit output check');
   return Object.freeze({ type: 'ostadix', source, name, mode, checks: Object.freeze(checks) });
 }

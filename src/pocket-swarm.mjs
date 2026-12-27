@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { mkdir, open, rename } from "node:fs/promises";
 import path from "node:path";
 import { AgentArtifactStore } from "./agent-artifacts.mjs";
+import { HostSearchBroker } from "./host-search.mjs";
 import { acceptSourceCapture, buildSourceTask } from "./source-witness.mjs";
 import { acceptOstadixResult, buildOstadixTask } from "./ostadix-control.mjs";
 import {
@@ -56,6 +57,7 @@ export class PocketSwarm {
     modelClient,
     vmFleet,
     nativeBroker,
+    searchOptions = {},
     stateDirectory,
     swarmId,
     maximumRounds = 4,
@@ -90,7 +92,7 @@ export class PocketSwarm {
     if (new Set(this.agents.map((agent) => agent.id)).size !== this.agents.length) throw new Error("agent pocket ids must be unique");
     this.modelClient = modelClient;
     this.vmFleet = vmFleet;
-    this.nativeBroker = nativeBroker;
+    this.nativeBroker = new HostSearchBroker(nativeBroker, searchOptions);
     this.stateDirectory = stateDirectory;
     this.swarmId = pocketId(swarmId ?? resumeState?.swarmId ?? `swarm-${randomUUID().slice(0, 8)}`);
     this.round = resumeState?.round ?? 0;
@@ -328,12 +330,12 @@ export class PocketSwarm {
     const target = this.programArtifacts.find((artifact) => artifact.id === task.ostadix.reviewOf.artifactId);
     if (!target || target.producer === task.agentId || target.sha256 !== task.ostadix.sourceSha256
       || (execution && execution.sourceSha256 !== target.sha256)
-      || !isDeepStrictEqual(task.ostadix.checks, target.code.contract.checks)) throw new Error("Peer review does not match a distinct producer's published source and check contract");
+      || !isDeepStrictEqual(task.ostadix.checks, [...target.code.contract.checks, ...(task.ostadix.reviewOf.additionalChecks ?? [])])) throw new Error("Peer review does not match a distinct producer's published source and check contract");
     const review = { artifactId: target.id, sourceSha256: target.sha256, producer: target.producer, reviewer: task.agentId,
       reviewerInstanceId: this.capsuleIdentity.instanceId, executionEvidenceId: target.code.executionEvidenceId,
       reviewEvidenceId: `${this.swarmId}:${task.agentId}:${round}:peer-review`, round,
       status: error ? "unverified" : execution.success && execution.executed && execution.checkStatus === "checks-passed" ? "peer-verified" : "checks-failed",
-      checks: execution?.checks ?? [], ...(error ? { error } : {}),
+      checks: execution?.checks ?? [], additionalChecks: structuredClone(task.ostadix.reviewOf.additionalChecks ?? []), ...(error ? { error } : {}),
       scope: error ? "The peer rerun returned no acceptable execution receipt; no successful check is established"
         : "Exact published source and declared output checks rerun in a distinct gent VM; broader correctness is not inferred" };
     observation.peerReview = review;
@@ -604,7 +606,9 @@ export class PocketSwarm {
               const { artifact, action: program } = await this.artifactStore.readOstadixArtifact(action.artifactId);
               if (artifact.producer === agent.id) throw new Error("A producer cannot supply its own independent peer review; ask or spawn another gent");
               if (!this.programArtifacts.some((entry) => entry.id === artifact.id)) throw new Error("Code artifact has no published execution in this swarm");
-              vmTasks.push({ ...buildOstadixTask(program, agent, { round, reviewOf: { artifactId: artifact.id, producer: artifact.producer } }), inheritRootfs: agent.inheritRootfs });
+              const additionalChecks = action.additionalChecks ?? [];
+              const challenged = { ...program, checks: [...program.checks, ...additionalChecks] };
+              vmTasks.push({ ...buildOstadixTask(challenged, agent, { round, reviewOf: { artifactId: artifact.id, producer: artifact.producer, additionalChecks } }), inheritRootfs: agent.inheritRootfs });
             } catch (error) { observations.get(agent.id).errors.push(`Peer review rejected: ${error.message}`); }
           } else if (action.type === "publish") {
             try {
