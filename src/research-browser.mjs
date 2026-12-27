@@ -147,6 +147,8 @@ test "$(df -Pk / | awk 'NR==2 {print $4}')" -ge 1048576
 mkdir -p /opt/ovm-browser /opt/ovm
 cd /opt/ovm-browser
 export DEBIAN_FRONTEND=noninteractive
+# The host supplies the kernel of this VM, so flash-kernel has no boot flash to write.
+export FK_MACHINE=none
 export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 printf '[ovm-browser] installing Playwright ${PLAYWRIGHT_VERSION}\\n'
 npm install --omit=dev --no-audit --no-fund --ignore-scripts --save-exact playwright@${PLAYWRIGHT_VERSION}

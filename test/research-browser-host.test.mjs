@@ -237,6 +237,8 @@ test('gent dispatch retains one literal JSON argument and CLI failures retain va
 test('provisioning uses pinned headless Chromium and action data never enters the shell script', () => {
   assert.match(browserSetupScript(), /playwright@1\.63\.0/);
   assert.match(browserSetupScript(), /--with-deps --only-shell chromium/);
+  // Installing packages rebuilds the initramfs; flash-kernel fails that step on a VM without boot flash.
+  assert.match(browserSetupScript(), /\nexport FK_MACHINE=none\n[\s\S]*--with-deps/);
   assert.match(browserSetupScript(), /apt-get clean/);
   assert.match(browserSetupScript(), /python\^\(__oval_result__ = 1 \+ 1\)_python/);
   assert.match(browserSetupScript(), /o.status !== 0/);
