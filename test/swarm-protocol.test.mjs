@@ -69,3 +69,19 @@ test("decimal exit-code strings are repaired explicitly without changing content
     assert.equal(decision.repairs[0].reason, "invalid-action");
   }
 });
+
+test("a native call that names its operation in command is repaired explicitly and stays within the catalog", () => {
+  const decide = action => parseAgentDecision(JSON.stringify({ actions: [{ type: "native", ...action }] }), { nativeOperations: ["web_search"] });
+  const args = [{ query: "SearXNG documentation", limit: 5 }];
+  const repaired = decide({ command: "web_search", args });
+  assert.deepEqual(repaired.actions, [{ type: "native", operation: "web_search", args }]);
+  assert.equal(repaired.repairs[0].reason, "operation-field");
+  const exact = decide({ operation: "web_search", args });
+  assert.deepEqual(exact.actions, repaired.actions);
+  assert.deepEqual(exact.repairs, []);
+  for (const action of [{ command: "uname -m" }, { command: "" }, { command: 7 }, { operation: "", command: "web_search" }, {}]) {
+    const decision = decide(action);
+    assert.equal(decision.actions.length, 0);
+    assert.equal(decision.repairs[0].reason, "invalid-action");
+  }
+});

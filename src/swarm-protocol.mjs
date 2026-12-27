@@ -161,6 +161,13 @@ export function parseAgentDecision(text, {
           return { ...assertion, expected };
         }) };
       }
+      // They also copy the "command" key of VM actions into native calls. The
+      // operation it names must still be one the catalog offers.
+      if (action?.type === "native" && action.operation === undefined && typeof action.command === "string") {
+        candidate = { ...action, operation: action.command };
+        typeRepairs.push({ normalized: "native", index, reason: "operation-field", from: "command", to: "operation",
+          detail: "Read the native operation from command; use the operation key for native calls" });
+      }
       validated.push({ action: validateAction(candidate, peers, availableNative, { interactive }), index });
       repairs.push(...typeRepairs);
     }
